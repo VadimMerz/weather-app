@@ -4,6 +4,7 @@ interface CityData {
   name: string;
   latitude: number;
   longitude: number;
+  timezone: string;
 }
 
 interface GeocodingResponse {

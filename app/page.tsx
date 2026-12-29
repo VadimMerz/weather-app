@@ -15,11 +15,12 @@ import { DailyWeather } from "./components/dailyWeather";
 import { DailyToggle } from "./components/dailyToggle";
 import { TemperatureChange } from "./components/temperatureChange";
 import { HourlyWeather } from "./components/hourlyWeather";
+import { useEffect, useState } from "react";
 
 export default function Home() {
+  const [formattedDate, setFormattedDate] = useState<string | null>(null)
   const selectedCity = useWeatherStore((state) => state.selectedCity);
   const selectedWeather = useWeatherStore((state) => state.selectedWeather);
-
   const { data, isError, error, isPending, isLoading } = useQuery({
     queryKey: ["cities", selectedCity],
     queryFn: () => getCityCoordinate(selectedCity),
@@ -29,6 +30,7 @@ export default function Home() {
 
   const latitude = data?.results?.[0]?.latitude;
   const longitude = data?.results?.[0]?.longitude;
+ const timezone = data?.results?.[0]?.timezone;
 
   const {
     data: weatherData,
@@ -43,15 +45,41 @@ export default function Home() {
     refetchInterval: 3600000,
     refetchIntervalInBackground: false,
   });
+
+  useEffect( () => {
+  const cityDate = () => {
+
+    if(timezone) {
+      const cityTimezone = Intl.DateTimeFormat("uk-UA", {
+      timeZone: timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date())
+    const yearTimezone = cityTimezone.find((e) => e.type === "year")?.value;
+    const monthTimezone = cityTimezone.find((e) => e.type === "month")?.value;
+    const dayTimezone = cityTimezone.find((e) => e.type === "day")?.value;
+  setFormattedDate ( `${yearTimezone}-${monthTimezone}-${dayTimezone}`);  
+  
+    } else {
+     setFormattedDate(null)
+     return 
+    }
+  }
+   cityDate()
+const intervalId = setInterval(() => cityDate(), 60000)
+    return () => clearInterval(intervalId)
+  }, [timezone])
+
   const {
     data: hourlyData,
     isLoading: hourlyLoading,
     isError: isHourlyError,
     error: hourlyError,
   } = useQuery({
-    queryKey: ["hourly", latitude, longitude],
+    queryKey: ["hourly", formattedDate, latitude, longitude],
     queryFn: () => getWeatherHourlyForecast(latitude!, longitude!),
-    enabled: latitude !== undefined && longitude !== undefined ? true : false,
+    enabled: latitude !== undefined && longitude !== undefined && formattedDate !== null  ? true : false,
     staleTime: 3600000,
     refetchInterval: 3600000,
     refetchIntervalInBackground: false,
@@ -63,13 +91,16 @@ export default function Home() {
     isError: dailyIsError,
     error: dailyError,
   } = useQuery({
-    queryKey: ["daily", latitude, longitude],
+    queryKey: ["daily",formattedDate, latitude, longitude],
     queryFn: () => getWeatherDailyForecast(latitude!, longitude!),
-    enabled: latitude !== undefined && longitude !== undefined ? true : false,
+    enabled: latitude !== undefined && longitude !== undefined && formattedDate !== null  ? true : false,
     staleTime: 21600000,
     refetchInterval: 21600000,
     refetchIntervalInBackground: false,
   });
+
+  
+
 
   return (
     <div className="border-3 border-sky-500 min-h-screen flex items-center justify-center">
